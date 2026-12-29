@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ACT-2027 Bible Memory Verse Challenge</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --cream: #FAF7F2;
+      --cream-card: #FFFFFF;
+      --forest: #1E4D3B;
+      --forest-light: #2D6A4F;
+      --gold: #D49B2A;
+      --gold-soft: #FBF1DA;
+      --ink: #1F2933;
+      --muted: #616E7C;
+      --border: #E8E1D5;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--cream);
+      color: var(--ink);
+      -webkit-tap-highlight-color: transparent;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fraunces', Georgia, serif;
+    }
+    .check-btn {
+      transition: transform 0.14s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+    .check-btn:active {
+      transform: scale(0.92);
+    }
+    .toast-enter {
+      animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-20">
+  <!-- Header -->
+  <header class="bg-[var(--forest)] text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ACT-2027 Memory Challenge</h1>
+          <span id="sync-badge" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full bg-white/15 text-amber-100">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-300"></span>
+            <span id="sync-text">Local Mode</span>
+          </span>
+        </div>
+        <p class="text-emerald-100/90 text-xs sm:text-sm mt-0.5">Max, Jemma &amp; Blessing &bull; 38 Scripture Sets</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="share-btn" class="px-3 py-1.5 rounded-lg bg-[var(--gold)] hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
+          Share Progress
+        </button>
+        <button id="reset-btn" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-medium transition cursor-pointer">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 pt-6 space-y-6">
+    <!-- Leaderboard -->
+    <section aria-label="Leaderboard">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="leaderboard-grid"></div>
+      <p class="text-xs text-[var(--muted)] mt-2.5 text-center">
+        <strong>+10 pts</strong> per mastered set &bull; <strong>+5 pt Trio Bonus</strong> for everyone when all three master the same set!
+      </p>
+    </section>
+
+    <!-- Controls: Filters & Search -->
+    <section class="bg-[var(--cream-card)] rounded-2xl border border-[var(--border)] p-4 shadow-sm space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5" id="filter-tabs">
+          <button data-filter="all" class="filter-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-[var(--forest)] text-white cursor-pointer">All (38)</button>
+          <button data-filter="due" class="filter-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[#F3EEE4] text-[var(--ink)] hover:bg-[#E8E1D5] cursor-pointer">Due Soon</button>
+          <button data-filter="remaining" class="filter-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[#F3EEE4] text-[var(--ink)] hover:bg-[#E8E1D5] cursor-pointer">Remaining</button>
+          <button data-filter="trio" class="filter-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[#F3EEE4] text-[var(--ink)] hover:bg-[#E8E1D5] cursor-pointer">Trio Mastered</button>
+        </div>
+        <div class="relative w-full sm:w-56">
+          <input id="search-input" type="search" placeholder="Search verse (e.g. Rom, Ps)..."
+            class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[#FAF7F2] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--forest-light)]" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Verse Sets List -->
+    <section id="verses-container" class="space-y-3"></section>
+  </main>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--forest)] text-white px-5 py-3 rounded-2xl shadow-xl border border-amber-300/40 max-w-sm w-[92%] text-center toast-enter">
+    <div id="toast-title" class="font-display font-bold text-base text-amber-200"></div>
+    <div id="toast-body" class="text-xs sm:text-sm text-emerald-50 mt-0.5"></div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-[var(--border)]">
+      <h3 class="text-lg font-bold text-[var(--forest)]">Reset all progress?</h3>
+      <p class="text-sm text-[var(--muted)] mt-2">
+        This will clear all checkmarks for Max, Jemma, and Blessing (including synced progress if Firebase is connected).
+      </p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="cancel-reset" class="px-4 py-2 rounded-lg text-sm font-medium bg-[#F3EEE4] text-[var(--ink)] hover:bg-[#E8E1D5] cursor-pointer">Cancel</button>
+        <button id="confirm-reset" class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer">Yes, reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-database.js";
+
+    // =========================================================================
+    // STEP 1: PASTE YOUR FIREBASE WEB CONFIG BELOW FOR TWO-PHONE LIVE SYNC
+    // Leave as "YOUR_API_KEY" if you want to test locally first.
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const DB_PATH = "act2027/familyState";
+    const STORAGE_KEY = "act2027_memory_challenge_v1";
+    const PLAYERS = [
+      { id: "max", name: "Max", color: "#1E4D3B", badge: "bg-emerald-100 text-emerald-900" },
+      { id: "jemma", name: "Jemma", color: "#B87A14", badge: "bg-amber-100 text-amber-900" },
+      { id: "blessing", name: "Blessing", color: "#2D6A4F", badge: "bg-teal-100 text-teal-900" }
+    ];
+    const MILESTONES = [1, 5, 10, 20, 30, 38];
+
+    const VERSE_SETS = [
+      { id: 1, ref: "Ps. 1:1-3", due: "13 Jan 2027", start: "06 Jan 2027", isDueSoon: true },
+      { id: 2, ref: "2 Tim. 3:14-17", due: "20 Jan 2027", start: "13 Jan 2027", isDueSoon: true },
+      { id: 3, ref: "Ps. 19:7-8", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 4, ref: "Ps. 19:9-11", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 5, ref: "Jas. 1:22-25", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 6, ref: "Gen. 50:20, 2 Cor. 10:5, Ps. 42:11", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 7, ref: "1 Tim. 4:7-8, Rom. 8:28", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 8, ref: "Col. 2:8, 1 Thess. 5:14, John 14:6", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 9, ref: "Gal. 6:14, Eph. 4:29-30", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 10, ref: "Prov. 18:2, Prov. 18:13, Prov. 18:17", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 11, ref: "Gal. 6:1-2, Heb. 4:12", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 12, ref: "John 17:17, Rom. 15:13-14", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 13, ref: "Jas. 1:13-16", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 14, ref: "Jer. 17:5-8", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 15, ref: "Jer. 17:9, Jas. 4:1-2", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 16, ref: "Rom. 5:1, Rom. 8:1", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 17, ref: "Eph. 4:22-24", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 18, ref: "1 John 3:10, Rom. 12:2", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 19, ref: "Matt. 18:15-17", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 20, ref: "Prov. 28:13, 2 Tim. 2:24-26", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 21, ref: "Gen. 2:18, Heb. 13:4", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 22, ref: "Eph. 5:22-25", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 23, ref: "Eph. 5:31-33", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 24, ref: "1 Pet. 2:23, 1 Pet. 3:1-2", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 25, ref: "Matt. 19:4-6", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 26, ref: "Rom. 6:12-13, 1 Pet. 3:7", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 27, ref: "1 Cor. 13:4-8", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 28, ref: "Gal. 6:7, Ps. 16:11", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 29, ref: "Deut. 6:4-9", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 30, ref: "Eph. 6:1-4", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 31, ref: "Prov. 13:24, Prov. 22:15", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 32, ref: "Ps. 139:1-5", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 33, ref: "Jas. 1:19-20, Prov. 16:32", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 34, ref: "Phil. 4:6-8", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 35, ref: "1 Cor. 10:13, Ps. 119:68; 71", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 36, ref: "Rom. 13:14, Gal. 5:16", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 37, ref: "1 Cor. 6:9-11", due: "TBD", start: "TBD", isDueSoon: false },
+      { id: 38, ref: "Luke 17:3-5, Eph. 4:15", due: "TBD", start: "TBD", isDueSoon: false }
+    ];
+
+    function defaultState() {
+      return { max: {}, jemma: {}, blessing: {}, updatedAt: 0 };
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          max: parsed.max || {},
+          jemma: parsed.jemma || {},
+          blessing: parsed.blessing || {},
+          updatedAt: parsed.updatedAt || 0
+        };
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveLocal(nextState) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      } catch {}
+    }
+
+    let state = loadLocal();
+    let currentFilter = "all";
+    let searchQuery = "";
+    let toastTimer = null;
+
+    // Firebase Setup
+    let stateRef = null;
+    const isFirebaseConfigured =
+      firebaseConfig.apiKey &&
+      !firebaseConfig.apiKey.includes("YOUR_API_KEY") &&
+      firebaseConfig.databaseURL &&
+      !firebaseConfig.databaseURL.includes("YOUR_PROJECT");
+
+    const syncDot = document.getElementById("sync-dot");
+    const syncText = document.getElementById("sync-text");
+
+    function setSyncStatus(mode, label) {
+      syncText.textContent = label;
+      syncDot.className = "w-2 h-2 rounded-full " + (
+        mode === "live" ? "bg-emerald-300" :
+        mode === "syncing" ? "bg-amber-300 animate-pulse" :
+        mode === "error" ? "bg-red-400" : "bg-amber-300"
+      );
+    }
+
+    if (isFirebaseConfigured) {
+      try {
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        stateRef = ref(db, DB_PATH);
+        setSyncStatus("syncing", "Connecting...");
+
+        onValue(stateRef, (snap) => {
+          if (snap.exists()) {
+            const remote = snap.val();
+            state = {
+              max: remote.max || {},
+              jemma: remote.jemma || {},
+              blessing: remote.blessing || {},
+              updatedAt: remote.updatedAt || Date.now()
+            };
+            saveLocal(state);
+            renderAll();
+          }
+          setSyncStatus("live", "Synced Live");
+        }, (err) => {
+          console.error("Firebase read error:", err);
+          setSyncStatus("error", "Sync Error (Local)");
+        });
+      } catch (err) {
+        console.error("Firebase init error:", err);
+        setSyncStatus("error", "Local Mode");
+      }
+    } else {
+      setSyncStatus("local", "Local Mode");
+    }
+
+    async function persistState() {
+      state.updatedAt = Date.now();
+      saveLocal(state);
+      if (stateRef) {
+        setSyncStatus("syncing", "Syncing...");
+        try {
+          await set(stateRef, state);
+          setSyncStatus("live", "Synced Live");
+        } catch (err) {
+          console.error("Firebase write error:", err);
+          setSyncStatus("error", "Offline (Saved Locally)");
+        }
+      }
+    }
+
+    function getLevelTitle(count) {
+      if (count >= 38) return "Word Master";
+      if (count >= 30) return "Faithful Finisher";
+      if (count >= 20) return "Steadfast Scholar";
+      if (count >= 10) return "Diligent Disciple";
+      if (count >= 5) return "Growing Learner";
+      if (count >= 1) return "First Step";
+      return "Ready to Start";
+    }
+
+    function computeStats() {
+      const trioSets = VERSE_SETS.filter(
+        (v) => state.max[v.id] && state.jemma[v.id] && state.blessing[v.id]
+      ).length;
+
+      return PLAYERS.map((p) => {
+        const count = VERSE_SETS.filter((v) => Boolean(state[p.id][v.id])).length;
+        const points = count * 10 + trioSets * 5;
+        return { ...p, count, trioSets, points, level: getLevelTitle(count) };
+      });
+    }
+
+    function showToast(title, body) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-title").textContent = title;
+      document.getElementById("toast-body").textContent = body;
+      toast.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add("hidden"), 3400);
+    }
+
+    function fireConfetti(isBig = false) {
+      if (typeof confetti !== "function") return;
+      confetti({
+        particleCount: isBig ? 120 : 55,
+        spread: isBig ? 85 : 65,
+        origin: { y: 0.72 },
+        colors: ["#1E4D3B", "#2D6A4F", "#D49B2A", "#F6D58E", "#FAF7F2"]
+      });
+    }
+
+    function renderLeaderboard() {
+      const grid = document.getElementById("leaderboard-grid");
+      const stats = computeStats();
+      const topScore = Math.max(...stats.map((s) => s.points), 0);
+
+      grid.innerHTML = stats.map((p) => {
+        const pct = Math.round((p.count / 38) * 100);
+        const isLeader = topScore > 0 && p.points === topScore;
+        return `
+          <div class="bg-[var(--cream-card)] rounded-2xl border ${isLeader ? "border-[var(--gold)] ring-2 ring-amber-200/70" : "border-[var(--border)]"} p-4 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-display font-bold text-lg text-[var(--forest)]">${p.name}</span>
+                  ${isLeader ? `<span class="text-sm" title="Leader">🏆</span>` : ""}
+                </div>
+                <span class="inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${p.badge}">${p.level}</span>
+              </div>
+              <div class="text-right">
+                <div class="text-xl font-bold text-[var(--ink)]">${p.points}</div>
+                <div class="text-[11px] text-[var(--muted)] font-medium">points</div>
+              </div>
+            </div>
+            <div class="mt-3">
+              <div class="flex justify-between text-xs text-[var(--muted)] mb-1">
+                <span>${p.count} / 38 sets</span>
+                <span>${pct}%</span>
+              </div>
+              <div class="h-2.5 w-full bg-[#EFE9DE] rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background-color: ${p.color};"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderVerses() {
+      const container = document.getElementById("verses-container");
+      const q = searchQuery.trim().toLowerCase();
+
+      const filtered = VERSE_SETS.filter((v) => {
+        const allDone = state.max[v.id] && state.jemma[v.id] && state.blessing[v.id];
+        if (currentFilter === "due" && !v.isDueSoon) return false;
+        if (currentFilter === "remaining" && allDone) return false;
+        if (currentFilter === "trio" && !allDone) return false;
+        if (q && !v.ref.toLowerCase().includes(q) && !String(v.id).includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-[var(--border)] p-8 text-center text-sm text-[var(--muted)]">
+            No verse sets match this filter yet.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((v) => {
+        const isTrio = state.max[v.id] && state.jemma[v.id] && state.blessing[v.id];
+        return `
+          <article class="bg-[var(--cream-card)] rounded-2xl border ${isTrio ? "border-[var(--gold)] bg-[#FFFDF7]" : "border-[var(--border)]"} p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-[var(--forest)] text-white">Set ${v.id}</span>
+                ${v.isDueSoon ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">Due ${v.due}</span>` : ""}
+                ${isTrio ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--gold-soft)] text-amber-900">★ Trio Bonus +5</span>` : ""}
+              </div>
+              <h2 class="font-display font-semibold text-base sm:text-lg text-[var(--ink)] mt-1.5">${v.ref}</h2>
+              ${v.start !== "TBD" ? `<p class="text-xs text-[var(--muted)] mt-0.5">Start memorising: ${v.start}</p>` : ""}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${PLAYERS.map((p) => {
+                const checked = Boolean(state[p.id][v.id]);
+                return `
+                  <button
+                    type="button"
+                    data-player="${p.id}"
+                    data-set="${v.id}"
+                    aria-pressed="${checked}"
+                    class="check-btn flex-1 sm:flex-none min-w-[78px] px-2.5 py-2 rounded-xl border text-xs font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                      checked
+                        ? "bg-[var(--forest)] border-[var(--forest)] text-white shadow-sm"
+                        : "bg-[#FAF7F2] border-[var(--border)] text-[var(--ink)] hover:border-[var(--forest-light)]"
+                    }"
+                  >
+                    <span class="text-sm leading-none">${checked ? "✓" : "○"}</span>
+                    <span>${p.name}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".check-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const playerId = btn.dataset.player;
+          const setId = Number(btn.dataset.set);
+          toggleVerse(playerId, setId);
+        });
+      });
+    }
+
+    function toggleVerse(playerId, setId) {
+      const wasChecked = Boolean(state[playerId][setId]);
+      const wasTrio = Boolean(state.max[setId] && state.jemma[setId] && state.blessing[setId]);
+
+      if (wasChecked) {
+        delete state[playerId][setId];
+      } else {
+        state[playerId][setId] = true;
+      }
+
+      const isNowTrio = Boolean(state.max[setId] && state.jemma[setId] && state.blessing[setId]);
+      const playerObj = PLAYERS.find((p) => p.id === playerId);
+      const count = VERSE_SETS.filter((v) => Boolean(state[playerId][v.id])).length;
+
+      if (!wasChecked) {
+        if (!wasTrio && isNowTrio) {
+          fireConfetti(true);
+          showToast("Trio Mastered! +5 Bonus Each", `Everyone completed Set ${setId}!`);
+        } else if (MILESTONES.includes(count)) {
+          fireConfetti(true);
+          showToast(`Milestone Reached: ${count} Sets!`, `${playerObj.name} unlocked "${getLevelTitle(count)}"!`);
+        } else {
+          fireConfetti(false);
+          showToast(`${playerObj.name} +10 pts`, `Set ${setId} mastered. Well done!`);
+        }
+      }
+
+      renderAll();
+      persistState();
+    }
+
+    function renderAll() {
+      renderLeaderboard();
+      renderVerses();
+    }
+
+    // Filters
+    document.querySelectorAll(".filter-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        currentFilter = tab.dataset.filter;
+        document.querySelectorAll(".filter-tab").forEach((t) => {
+          const active = t.dataset.filter === currentFilter;
+          t.className = "filter-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm cursor-pointer " + (
+            active
+              ? "font-semibold bg-[var(--forest)] text-white"
+              : "font-medium bg-[#F3EEE4] text-[var(--ink)] hover:bg-[#E8E1D5]"
+          );
+        });
+        renderVerses();
+      });
+    });
+
+    // Search
+    document.getElementById("search-input").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderVerses();
+    });
+
+    // Share Progress (WhatsApp-ready)
+    document.getElementById("share-btn").addEventListener("click", async () => {
+      const stats = computeStats();
+      const lines = [
+        "📖 *ACT-2027 Bible Memory Challenge*",
+        ...stats.map((p) => `• ${p.name}: ${p.count}/38 sets (${p.points} pts)`),
+        "",
+        `https://successqoyo.github.io/ACT_2027_MemoryVerseChallenge/`
+      ];
+      const text = lines.join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Copied to Clipboard!", "Ready to paste into WhatsApp.");
+      } catch {
+        prompt("Copy this progress summary:", text);
+      }
+    });
+
+    // Reset Modal
+    const resetModal = document.getElementById("reset-modal");
+    document.getElementById("reset-btn").addEventListener("click", () => resetModal.classList.remove("hidden"));
+    document.getElementById("cancel-reset").addEventListener("click", () => resetModal.classList.add("hidden"));
+    document.getElementById("confirm-reset").addEventListener("click", () => {
+      state = defaultState();
+      resetModal.classList.add("hidden");
+      renderAll();
+      persistState();
+      showToast("Progress Reset", "All 38 sets are ready for a fresh start.");
+    });
+
+    // Initial Render
+    renderAll();
+  </script>
+</body>
+</html>
